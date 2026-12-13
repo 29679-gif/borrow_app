@@ -1,0 +1,320 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบยืม-คืนอุปกรณ์กีฬา</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+            background: #f3f6fb;
+            color: #263238;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            margin: auto;
+            background: white;
+            padding: 24px;
+            border-radius: 14px;
+            box-shadow: 0 3px 12px rgba(0,0,0,0.08);
+        }
+
+        h1 {
+            text-align: center;
+            color: #246b4b;
+            font-size: clamp(21px, 4vw, 30px);
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #777;
+            margin-bottom: 25px;
+        }
+
+        .toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            background: #278454;
+            color: white;
+            border: none;
+            padding: 11px 18px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #1d6840;
+        }
+
+        .table-wrapper {
+            width: 100%;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        th, td {
+            padding: 12px 8px;
+            border-bottom: 1px solid #e5e5e5;
+            text-align: center;
+            overflow-wrap: anywhere;
+            font-size: 14px;
+        }
+
+        th {
+            background: #e7f4eb;
+            color: #246b4b;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 5px 8px;
+            border-radius: 15px;
+            font-size: 12px;
+            white-space: nowrap;
+        }
+
+        .borrowed {
+            background: #fff0cf;
+            color: #9a6500;
+        }
+
+        .returned {
+            background: #d9f5e2;
+            color: #247342;
+        }
+
+        .error {
+            display: none;
+            margin: 15px 0;
+            padding: 14px;
+            background: #ffe5e5;
+            border: 1px solid #e9a0a0;
+            border-radius: 8px;
+            color: #a00000;
+            overflow-wrap: anywhere;
+        }
+
+        .loading, .empty {
+            text-align: center;
+            padding: 25px;
+            color: #777;
+        }
+
+        .count {
+            color: #555;
+            font-size: 14px;
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+
+            .container {
+                padding: 14px 10px;
+            }
+
+            th, td {
+                padding: 10px 4px;
+                font-size: 12px;
+            }
+
+            .status {
+                font-size: 10px;
+                padding: 4px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>🏀 ระบบยืม-คืนอุปกรณ์กีฬา</h1>
+    <p class="subtitle">รายการยืมอุปกรณ์กีฬาทั้งหมด</p>
+
+    <div class="toolbar">
+        <span class="count" id="count">กำลังโหลดข้อมูล...</span>
+        <button onclick="loadData()">↻ โหลดข้อมูลใหม่</button>
+    </div>
+
+    <div id="errorBox" class="error"></div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 9%">ID</th>
+                    <th style="width: 22%">อุปกรณ์</th>
+                    <th style="width: 22%">ผู้ยืม</th>
+                    <th style="width: 19%">สถานะ</th>
+                    <th style="width: 28%">วันที่ยืม</th>
+                </tr>
+            </thead>
+
+            <tbody id="borrowList">
+                <tr>
+                    <td colspan="5" class="loading">
+                        กำลังโหลดข้อมูล...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+
+<script>
+    // Supabase Configuration
+    const SUPABASE_URL =
+        "https://itxrimvkxbjmvnzykdnv.supabase.co";
+
+    const SUPABASE_KEY =
+        "sb_publishable_QcIV5qcOzm974DHJ4ZBodA_MXQXiu0F";
+
+    // ดึงข้อมูลจากตาราง borrow
+    async function loadData() {
+
+        const list = document.getElementById("borrowList");
+        const errorBox = document.getElementById("errorBox");
+        const count = document.getElementById("count");
+
+        errorBox.style.display = "none";
+        count.textContent = "กำลังโหลดข้อมูล...";
+
+        list.innerHTML = `
+            <tr>
+                <td colspan="5" class="loading">
+                    กำลังโหลดข้อมูล...
+                </td>
+            </tr>
+        `;
+
+        try {
+
+            const response = await fetch(
+                `${SUPABASE_URL}/rest/v1/borrow?select=id,item,borrower,status,created_at&order=created_at.desc`,
+                {
+                    method: "GET",
+                    headers: {
+                        "apikey": SUPABASE_KEY,
+                        "Authorization": `Bearer ${SUPABASE_KEY}`,
+                        "Content-Type": "application/json"
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(
+                    `HTTP ${response.status}: ${errorText}`
+                );
+            }
+
+            const data = await response.json();
+
+            count.textContent = `ทั้งหมด ${data.length} รายการ`;
+
+            if (data.length === 0) {
+                list.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="empty">
+                            ยังไม่มีรายการยืมอุปกรณ์
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            list.innerHTML = "";
+
+            data.forEach(item => {
+
+                const row = document.createElement("tr");
+
+                const statusClass =
+                    item.status === "คืนแล้ว"
+                    ? "returned"
+                    : "borrowed";
+
+                const date = item.created_at
+                    ? new Date(item.created_at).toLocaleString("th-TH")
+                    : "-";
+
+                const values = [
+                    item.id,
+                    item.item,
+                    item.borrower,
+                    item.status,
+                    date
+                ];
+
+                values.forEach((value, index) => {
+
+                    const cell = document.createElement("td");
+
+                    if (index === 3) {
+                        const badge = document.createElement("span");
+                        badge.className = `status ${statusClass}`;
+                        badge.textContent = value ?? "-";
+                        cell.appendChild(badge);
+                    } else {
+                        cell.textContent = value ?? "-";
+                    }
+
+                    row.appendChild(cell);
+                });
+
+                list.appendChild(row);
+            });
+
+        } catch (error) {
+
+            console.error(error);
+
+            count.textContent = "โหลดข้อมูลไม่สำเร็จ";
+
+            list.innerHTML = `
+                <tr>
+                    <td colspan="5" class="empty">
+                        ไม่สามารถแสดงข้อมูลได้
+                    </td>
+                </tr>
+            `;
+
+            errorBox.style.display = "block";
+            errorBox.textContent =
+                "เกิดข้อผิดพลาด: " + error.message;
+        }
+    }
+
+    // โหลดข้อมูลเมื่อเปิดหน้าเว็บ
+    loadData();
+
+</script>
+
+</body>
+</html>
