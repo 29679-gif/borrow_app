@@ -41,6 +41,60 @@
             margin-bottom: 25px;
         }
 
+        /* ฟอร์มเพิ่มรายการยืม */
+        .borrow-form {
+            background: #f8fbf9;
+            border: 1px solid #dcebe0;
+            padding: 18px;
+            border-radius: 10px;
+            margin-bottom: 25px;
+        }
+
+        .borrow-form h2 {
+            color: #246b4b;
+            font-size: 20px;
+            margin-top: 0;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: bold;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 11px;
+            border: 1px solid #ccc;
+            border-radius: 7px;
+            font-size: 15px;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #278454;
+        }
+
+        .field-error {
+            color: #d00000;
+            font-size: 13px;
+            margin-top: 5px;
+            min-height: 17px;
+        }
+
+        .success-message {
+            display: none;
+            color: #247342;
+            background: #d9f5e2;
+            padding: 10px;
+            border-radius: 7px;
+            margin-top: 12px;
+        }
+
         .toolbar {
             display: flex;
             justify-content: space-between;
@@ -62,6 +116,11 @@
 
         button:hover {
             background: #1d6840;
+        }
+
+        button:disabled {
+            background: #999;
+            cursor: not-allowed;
         }
 
         .table-wrapper {
@@ -156,6 +215,46 @@
     <h1>🏀 ระบบยืม-คืนอุปกรณ์กีฬา</h1>
     <p class="subtitle">รายการยืมอุปกรณ์กีฬาทั้งหมด</p>
 
+    <!-- ฟอร์มเพิ่มรายการยืม -->
+    <div class="borrow-form">
+
+        <h2>📝 บันทึกการยืมอุปกรณ์กีฬา</h2>
+
+        <form id="borrowForm">
+
+            <div class="form-group">
+                <label for="item">ของที่ยืม (item)</label>
+                <input
+                    type="text"
+                    id="item"
+                    placeholder="กรอกชื่ออุปกรณ์ที่ต้องการยืม"
+                >
+                <div class="field-error" id="itemError"></div>
+            </div>
+
+            <div class="form-group">
+                <label for="borrower">ผู้ยืม (borrower)</label>
+                <input
+                    type="text"
+                    id="borrower"
+                    placeholder="กรอกชื่อผู้ยืม"
+                >
+                <div class="field-error" id="borrowerError"></div>
+            </div>
+
+            <button type="submit" id="saveButton">
+                💾 บันทึกข้อมูล
+            </button>
+
+            <div id="successMessage" class="success-message">
+                บันทึกข้อมูลสำเร็จ!
+            </div>
+
+            <div id="saveError" class="error"></div>
+
+        </form>
+    </div>
+
     <div class="toolbar">
         <span class="count" id="count">กำลังโหลดข้อมูล...</span>
         <button onclick="loadData()">↻ โหลดข้อมูลใหม่</button>
@@ -194,6 +293,103 @@
 
     const SUPABASE_KEY =
         "sb_publishable_QcIV5qcOzm974DHJ4ZBodA_MXQXiu0F";
+
+
+    // เพิ่มรายการยืมอุปกรณ์
+    document.getElementById("borrowForm")
+        .addEventListener("submit", async function(event) {
+
+        event.preventDefault();
+
+        const item = document.getElementById("item").value.trim();
+        const borrower = document.getElementById("borrower").value.trim();
+
+        const itemError = document.getElementById("itemError");
+        const borrowerError = document.getElementById("borrowerError");
+        const saveButton = document.getElementById("saveButton");
+        const successMessage = document.getElementById("successMessage");
+        const saveError = document.getElementById("saveError");
+
+        // ล้างข้อความเดิม
+        itemError.textContent = "";
+        borrowerError.textContent = "";
+        successMessage.style.display = "none";
+        saveError.style.display = "none";
+
+        // ตรวจสอบข้อมูล
+        let valid = true;
+
+        if (item === "") {
+            itemError.textContent = "กรุณากรอกชื่ออุปกรณ์";
+            valid = false;
+        }
+
+        if (borrower === "") {
+            borrowerError.textContent = "กรุณากรอกชื่อผู้ยืม";
+            valid = false;
+        }
+
+        if (!valid) {
+            return;
+        }
+
+        saveButton.disabled = true;
+        saveButton.textContent = "กำลังบันทึก...";
+
+        try {
+
+            // ส่งข้อมูลไปยัง Supabase
+            const response = await fetch(
+                `${SUPABASE_URL}/rest/v1/borrow`,
+                {
+                    method: "POST",
+                    headers: {
+                        "apikey": SUPABASE_KEY,
+                        "Authorization": `Bearer ${SUPABASE_KEY}`,
+                        "Content-Type": "application/json",
+                        "Prefer": "return=minimal"
+                    },
+                    body: JSON.stringify({
+                        item: item,
+                        borrower: borrower,
+                        status: "ยืมอยู่"
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(
+                    `HTTP ${response.status}: ${errorText}`
+                );
+            }
+
+            // บันทึกสำเร็จ
+            document.getElementById("borrowForm").reset();
+
+            successMessage.style.display = "block";
+            successMessage.textContent = "บันทึกข้อมูลสำเร็จ!";
+
+            // โหลดรายการใหม่
+            await loadData();
+
+        } catch (error) {
+
+            console.error(error);
+
+            saveError.style.display = "block";
+            saveError.textContent =
+                "บันทึกข้อมูลไม่สำเร็จ: " + error.message;
+
+        } finally {
+
+            saveButton.disabled = false;
+            saveButton.textContent = "💾 บันทึกข้อมูล";
+
+        }
+
+    });
+
 
     // ดึงข้อมูลจากตาราง borrow
     async function loadData() {
